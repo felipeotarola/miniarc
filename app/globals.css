@@ -131,6 +131,10 @@ body {
   stroke-width: 2 !important;
 }
 
+.react-flow__node {
+  overflow: visible !important;
+}
+
 /* ========== Node container ========== */
 .node-container {
   background: var(--node-bg);
