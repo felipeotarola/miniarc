@@ -1,0 +1,67 @@
+'use client';
+
+import React, { useCallback } from 'react';
+import { Handle, Position, NodeProps, useReactFlow } from '@xyflow/react';
+
+export type CreationNodeData = {
+  label: string;
+  imageUrl?: string;
+};
+
+export default function CreationNode({ id, data }: NodeProps) {
+  const { setNodes } = useReactFlow();
+  const nodeData = data as CreationNodeData;
+
+  const onDelete = useCallback(() => {
+    setNodes((nds) => nds.filter((n) => n.id !== id));
+  }, [id, setNodes]);
+
+  const onImageUpload = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      setNodes((nds) =>
+        nds.map((n) =>
+          n.id === id ? { ...n, data: { ...n.data, imageUrl: url } } : n
+        )
+      );
+    },
+    [id, setNodes]
+  );
+
+  return (
+    <div className="node-container">
+      <Handle type="target" position={Position.Left} className="node-handle" />
+
+      <div className="node-header">
+        <span className="node-status green" />
+        <span className="node-title">{nodeData.label}</span>
+        <button className="node-close" onClick={onDelete}>×</button>
+      </div>
+
+      <div className="node-body">
+        {nodeData.imageUrl ? (
+          <img
+            src={nodeData.imageUrl}
+            alt="Uploaded"
+            className="creation-preview"
+          />
+        ) : (
+          <label className="creation-upload">
+            <input
+              type="file"
+              accept="image/*"
+              onChange={onImageUpload}
+              hidden
+            />
+            <div className="upload-icon">📁</div>
+            <span>Click to upload image</span>
+          </label>
+        )}
+      </div>
+
+      <Handle type="source" position={Position.Right} className="node-handle" />
+    </div>
+  );
+}
