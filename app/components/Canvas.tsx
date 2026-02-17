@@ -12,6 +12,7 @@ import {
   type OnConnect,
   type Node,
   type Edge,
+  type EdgeMouseHandler,
   ReactFlowProvider,
   useReactFlow,
 } from '@xyflow/react';
@@ -304,6 +305,17 @@ function FlowCanvas() {
     [setEdges, debouncedSave]
   );
 
+  // Allow quick edge removal without deleting nodes.
+  const onEdgeDoubleClick: EdgeMouseHandler = useCallback(
+    (event, edge) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setEdges((eds) => eds.filter((e) => e.id !== edge.id));
+      debouncedSave();
+    },
+    [setEdges, debouncedSave]
+  );
+
   // --- Rename workspace ---
   const renameWorkspace = useCallback(
     async (newName: string) => {
@@ -350,13 +362,21 @@ function FlowCanvas() {
           onNodesChange={handleNodesChange}
           onEdgesChange={handleEdgesChange}
           onConnect={onConnect}
+          onEdgeDoubleClick={onEdgeDoubleClick}
           nodeTypes={nodeTypes}
           fitView
           proOptions={{ hideAttribution: true }}
-          defaultEdgeOptions={{ animated: true, style: { stroke: '#6366f1', strokeWidth: 2 } }}
+          deleteKeyCode={['Delete', 'Backspace']}
+          defaultEdgeOptions={{
+            animated: true,
+            selectable: true,
+            interactionWidth: 24,
+            style: { stroke: '#6366f1', strokeWidth: 2 },
+          }}
           connectionLineStyle={{ stroke: '#6366f1', strokeWidth: 2 }}
           snapToGrid
           snapGrid={[16, 16]}
+          elevateEdgesOnSelect
         >
           <Background color="#1a1a2e" gap={20} size={1} />
           <Controls position="bottom-right" />

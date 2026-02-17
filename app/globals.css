@@ -178,6 +178,12 @@ body {
   stroke-width: 2 !important;
 }
 
+.react-flow__edge.selected .react-flow__edge-path,
+.react-flow__edge:hover .react-flow__edge-path {
+  stroke: #818cf8 !important;
+  stroke-width: 3 !important;
+}
+
 .react-flow__node {
   overflow: visible !important;
 }
