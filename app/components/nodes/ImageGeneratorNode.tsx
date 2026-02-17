@@ -104,7 +104,7 @@ const PROMPT_PRESETS: PromptPreset[] = [
 ];
 
 export default function ImageGeneratorNode({ id, data }: NodeProps) {
-  const { setNodes, getNodes, getEdges } = useReactFlow();
+  const { setNodes, getNodes, getEdges, deleteElements } = useReactFlow();
   const nodeData = data as ImageGeneratorNodeData;
   const count = nodeData.count ?? 7;
   const model = nodeData.model ?? MODELS[0];
@@ -155,8 +155,8 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
   );
 
   const onDelete = useCallback(() => {
-    setNodes((nds) => nds.filter((n) => n.id !== id));
-  }, [id, setNodes]);
+    deleteElements({ nodes: [{ id }] });
+  }, [id, deleteElements]);
 
   const cycleOption = useCallback(
     (field: string, options: string[], current: string) => {

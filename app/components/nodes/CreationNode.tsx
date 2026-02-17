@@ -10,12 +10,12 @@ export type CreationNodeData = {
 };
 
 export default function CreationNode({ id, data }: NodeProps) {
-  const { setNodes } = useReactFlow();
+  const { setNodes, deleteElements } = useReactFlow();
   const nodeData = data as CreationNodeData;
 
   const onDelete = useCallback(() => {
-    setNodes((nds) => nds.filter((n) => n.id !== id));
-  }, [id, setNodes]);
+    deleteElements({ nodes: [{ id }] });
+  }, [id, deleteElements]);
 
   const onImageUpload = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {

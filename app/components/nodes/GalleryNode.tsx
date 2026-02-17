@@ -11,14 +11,14 @@ export type GalleryNodeData = {
 type ViewMode = 'grid' | 'list';
 
 export default function GalleryNode({ id, data }: NodeProps) {
-  const { setNodes } = useReactFlow();
+  const { setNodes, deleteElements } = useReactFlow();
   const nodeData = data as GalleryNodeData;
   const images = nodeData.images ?? [];
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
 
   const onDelete = useCallback(() => {
-    setNodes((nds) => nds.filter((n) => n.id !== id));
-  }, [id, setNodes]);
+    deleteElements({ nodes: [{ id }] });
+  }, [id, deleteElements]);
 
   const clearImages = useCallback(() => {
     setNodes((nds) =>

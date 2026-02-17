@@ -21,6 +21,7 @@ import CreationNode from './nodes/CreationNode';
 import TextListNode from './nodes/TextListNode';
 import ImageGeneratorNode from './nodes/ImageGeneratorNode';
 import GalleryNode from './nodes/GalleryNode';
+import VideoGeneratorNode from './nodes/VideoGeneratorNode';
 import { v4 as uuid } from 'uuid';
 
 const nodeTypes = {
@@ -28,6 +29,7 @@ const nodeTypes = {
   textList: TextListNode,
   imageGenerator: ImageGeneratorNode,
   gallery: GalleryNode,
+  videoGenerator: VideoGeneratorNode,
 };
 
 type NodeTemplate = {
@@ -87,6 +89,20 @@ const NODE_TEMPLATES: NodeTemplate[] = [
     icon: '🖼️',
     description: 'Collect and display generated images',
     defaultData: { images: [] },
+  },
+  {
+    type: 'videoGenerator',
+    label: 'Video Generator',
+    icon: '🎬',
+    description: 'Generate video walkthrough from frames',
+    defaultData: {
+      prompt:
+        'Continuous steady camera movement beginning at the living room entrance, smoothly dollying forward past the sofa and coffee table, gliding toward the dining area and kitchen island, then naturally curving toward the hallway to reveal the bedroom and subtly passing by the bathroom, maintaining a seamless one-take walkthrough with no cuts or abrupt transitions, stabilized motion, natural eye-level perspective, gentle cinematic drift, soft parallax between foreground and background elements to enhance depth.',
+      model: 'Kling 2.0',
+      duration: '10s',
+      resolution: '1080p',
+      cameraMotion: 'Dolly Forward',
+    },
   },
 ];
 

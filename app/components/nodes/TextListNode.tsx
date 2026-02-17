@@ -25,7 +25,7 @@ export type TextListNodeData = {
 };
 
 export default function TextListNode({ id, data }: NodeProps) {
-  const { setNodes } = useReactFlow();
+  const { setNodes, deleteElements } = useReactFlow();
   const nodeData = data as TextListNodeData;
   const items = nodeData.items ?? DEFAULT_STYLES;
   const selectedIndex = nodeData.selectedIndex ?? -1;
@@ -33,8 +33,8 @@ export default function TextListNode({ id, data }: NodeProps) {
   const [newItem, setNewItem] = useState('');
 
   const onDelete = useCallback(() => {
-    setNodes((nds) => nds.filter((n) => n.id !== id));
-  }, [id, setNodes]);
+    deleteElements({ nodes: [{ id }] });
+  }, [id, deleteElements]);
 
   const onSelect = useCallback(
     (index: number) => {
