@@ -21,16 +21,40 @@ const STYLES = [
 export type TextListNodeData = {
   label: string;
   items?: string[];
+  selectedIndex?: number;
 };
 
 export default function TextListNode({ id, data }: NodeProps) {
   const { setNodes } = useReactFlow();
   const nodeData = data as TextListNodeData;
   const items = nodeData.items ?? STYLES;
+  const selectedIndex = nodeData.selectedIndex ?? -1;
 
   const onDelete = useCallback(() => {
     setNodes((nds) => nds.filter((n) => n.id !== id));
   }, [id, setNodes]);
+
+  const onSelect = useCallback(
+    (index: number) => {
+      setNodes((nds) =>
+        nds.map((n) =>
+          n.id === id
+            ? {
+                ...n,
+                data: {
+                  ...n.data,
+                  selectedIndex:
+                    (n.data as TextListNodeData).selectedIndex === index
+                      ? -1
+                      : index,
+                },
+              }
+            : n
+        )
+      );
+    },
+    [id, setNodes]
+  );
 
   return (
     <div className="node-container">
@@ -45,13 +69,24 @@ export default function TextListNode({ id, data }: NodeProps) {
       <div className="node-body text-list-body">
         <ul className="text-list">
           {items.map((item, i) => (
-            <li key={i} className="text-list-item">
+            <li
+              key={i}
+              className={`text-list-item${selectedIndex === i ? ' selected' : ''}`}
+              onClick={() => onSelect(i)}
+            >
               <span className="text-list-bullet">=</span>
               {item}
             </li>
           ))}
         </ul>
-        <div className="text-list-footer">{items.length} text</div>
+        <div className="text-list-footer">
+          {selectedIndex >= 0 && (
+            <span className="text-list-selected">
+              {items[selectedIndex]}
+            </span>
+          )}
+          <span>{items.length} text</span>
+        </div>
       </div>
 
       <Handle type="source" position={Position.Right} className="node-handle" />
