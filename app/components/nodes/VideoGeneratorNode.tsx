@@ -2,6 +2,7 @@
 
 import React, { useCallback, useState, useRef, useEffect } from 'react';
 import { Handle, Position, NodeProps, useReactFlow } from '@xyflow/react';
+import { VIDEO_MODELS } from '@/app/lib/models';
 
 export type VideoGeneratorNodeData = {
   label: string;
@@ -39,9 +40,7 @@ function PromptDisplay({ text }: { text: string }) {
   );
 }
 
-const MODELS = ['Kling 2.0', 'Kling 3.0', 'Runway Gen-4', 'Luma Ray', 'Minimax Video'];
-const DURATIONS = ['5s', '10s', '15s', '30s', '60s'];
-const RESOLUTIONS = ['720p', '1080p', '4K'];
+const MODEL_LABELS = VIDEO_MODELS.map((m) => m.label);
 const CAMERA_MOTIONS = [
   'Dolly Forward',
   'Dolly Backward',
@@ -96,11 +95,11 @@ const VIDEO_PRESETS: VideoPreset[] = [
 export default function VideoGeneratorNode({ id, data }: NodeProps) {
   const { setNodes, getNodes, getEdges, deleteElements } = useReactFlow();
   const nodeData = data as VideoGeneratorNodeData;
-  const model = nodeData.model ?? MODELS[0];
-  const duration = nodeData.duration ?? '10s';
-  const resolution = nodeData.resolution ?? '1080p';
+  const model = nodeData.model ?? MODEL_LABELS[0];
+  const duration = nodeData.duration ?? '5s';
   const cameraMotion = nodeData.cameraMotion ?? CAMERA_MOTIONS[0];
   const [generating, setGenerating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [showPresets, setShowPresets] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -148,6 +147,25 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
     deleteElements({ nodes: [{ id }] });
   }, [id, deleteElements]);
 
+  const onSave = useCallback(async () => {
+    const url = (data as VideoGeneratorNodeData).videoUrl;
+    if (!url) return;
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `generated-${Date.now()}.mp4`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      window.open(url, '_blank');
+    }
+  }, [data]);
+
   const cycleOption = useCallback(
     (field: string, options: string[], current: string) => {
       const idx = options.indexOf(current);
@@ -187,8 +205,9 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
     return null;
   }, [id, getEdges, getNodes]);
 
-  const onGenerate = useCallback(() => {
+  const onGenerate = useCallback(async () => {
     setGenerating(true);
+    setError(null);
 
     /* Pull frames from connected nodes */
     const frames = pullFrames();
@@ -202,32 +221,49 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
       );
     }
 
-    setTimeout(() => {
-      /* Create a placeholder "video" preview */
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="288">
-        <defs>
-          <linearGradient id="vg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="hsl(260,35%,18%)"/>
-            <stop offset="100%" stop-color="hsl(300,30%,22%)"/>
-          </linearGradient>
-        </defs>
-        <rect width="512" height="288" fill="url(#vg)"/>
-        <polygon points="230,120 230,180 280,150" fill="rgba(255,255,255,0.6)"/>
-        <text x="256" y="210" text-anchor="middle" fill="hsl(260,60%,70%)" font-size="14" font-family="sans-serif">Video Preview</text>
-        <text x="256" y="232" text-anchor="middle" fill="hsl(260,40%,50%)" font-size="11" font-family="sans-serif">${duration} • ${resolution}</text>
-      </svg>`;
-      const videoPreview = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    const currentNode = getNodes().find((n) => n.id === id);
+    const currentData = currentNode?.data as VideoGeneratorNodeData;
+    const currentModel = currentData?.model ?? MODEL_LABELS[0];
+
+    // Resolve model label to model id
+    const modelConfig = VIDEO_MODELS.find((m) => m.label === currentModel);
+    const modelId = modelConfig?.id ?? 'luma-ray';
+
+    const finalPrompt = currentData?.prompt || VIDEO_PRESETS[0].prompt;
+
+    try {
+      const res = await fetch('/api/generate-video', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          modelId,
+          prompt: finalPrompt,
+          startFrameUrl: frames?.start,
+          endFrameUrl: frames?.end,
+        }),
+      });
+
+      const result = await res.json();
+
+      if (!res.ok) {
+        throw new Error(result.error || 'Video generation failed');
+      }
 
       setNodes((nds) =>
         nds.map((n) =>
           n.id === id
-            ? { ...n, data: { ...n.data, videoUrl: videoPreview } }
+            ? { ...n, data: { ...n.data, videoUrl: result.videoUrl } }
             : n
         )
       );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Video generation failed';
+      setError(msg);
+      console.error('Video generation error:', msg);
+    } finally {
       setGenerating(false);
-    }, 1500);
-  }, [id, duration, resolution, pullFrames, setNodes]);
+    }
+  }, [id, pullFrames, getNodes, setNodes]);
 
   const promptText =
     nodeData.prompt || VIDEO_PRESETS[0].prompt;
@@ -371,26 +407,23 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
           >
             🎥 {cameraMotion}
           </div>
-          <div
-            className="option-pill"
-            onClick={() => cycleOption('model', MODELS, model)}
+          <select
+            className="option-pill option-select"
+            value={model}
+            onChange={(e) => updateField('model', e.target.value)}
           >
-            {model}
-          </div>
-          <div
-            className="option-pill"
-            onClick={() => cycleOption('duration', DURATIONS, duration)}
-          >
-            ⏱ {duration}
-          </div>
-          <div
-            className="option-pill"
-            onClick={() => cycleOption('resolution', RESOLUTIONS, resolution)}
-          >
-            {resolution}
-          </div>
+            {MODEL_LABELS.map((m) => (
+              <option key={m} value={m}>{m}</option>
+            ))}
+          </select>
           <div className="option-pill">⚙</div>
         </div>
+
+        {error && (
+          <div className="generator-error">
+            ⚠ {error}
+          </div>
+        )}
 
         {/* Action toolbar */}
         <div className="generator-toolbar">
@@ -405,7 +438,7 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
           <button className="toolbar-btn">↗</button>
           <button className="toolbar-btn">📋</button>
           <button className="toolbar-btn">🎬</button>
-          <button className="toolbar-btn">💾</button>
+          <button className="toolbar-btn" onClick={onSave} title="Save video">💾</button>
           <button className="toolbar-btn" onClick={onDelete}>🗑</button>
           <button className="toolbar-btn">⋯</button>
         </div>

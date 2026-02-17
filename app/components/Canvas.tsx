@@ -76,11 +76,10 @@ const NODE_TEMPLATES: NodeTemplate[] = [
     icon: '⚡',
     description: 'Generate images with AI',
     defaultData: {
-      prompt: 'Using this 2D floor plan @Creation #1 as a guide for depth and spatial layout, generate a wide-angle isometric view of a @List #1 house. Maintain the exact proportions of the walls. Golden hour lighting.',
-      count: 7,
-      model: 'Stable Diffusion',
+      prompt: 'Convert this 2D floor plan @Creation #1 into a 3D isometric cutaway. Roof removed, @List #1 style. Clean background.',
+      count: 1,
+      model: 'Gemini 2.5 (Nano)',
       aspectRatio: '16:9',
-      resolution: '2K',
     },
   },
   {
@@ -98,9 +97,8 @@ const NODE_TEMPLATES: NodeTemplate[] = [
     defaultData: {
       prompt:
         'Continuous steady camera movement beginning at the living room entrance, smoothly dollying forward past the sofa and coffee table, gliding toward the dining area and kitchen island, then naturally curving toward the hallway to reveal the bedroom and subtly passing by the bathroom, maintaining a seamless one-take walkthrough with no cuts or abrupt transitions, stabilized motion, natural eye-level perspective, gentle cinematic drift, soft parallax between foreground and background elements to enhance depth.',
-      model: 'Kling 2.0',
-      duration: '10s',
-      resolution: '1080p',
+      model: 'Luma Ray',
+      duration: '5s',
       cameraMotion: 'Dolly Forward',
     },
   },

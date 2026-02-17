@@ -2,6 +2,7 @@
 
 import React, { useCallback, useState, useRef, useEffect } from 'react';
 import { Handle, Position, NodeProps, useReactFlow } from '@xyflow/react';
+import { IMAGE_MODELS } from '@/app/lib/models';
 
 export type ImageGeneratorNodeData = {
   label: string;
@@ -10,7 +11,6 @@ export type ImageGeneratorNodeData = {
   previewUrl?: string;
   model?: string;
   aspectRatio?: string;
-  resolution?: string;
 };
 
 /* Generate a colored placeholder SVG as a data URL */
@@ -51,9 +51,8 @@ function PromptDisplay({ text }: { text: string }) {
   );
 }
 
-const MODELS = ['Stable Diffusion', 'DALL-E 3', 'Midjourney', 'Google Nano'];
-const ASPECTS = ['16:9', '4:3', '1:1', '9:16', '3:2'];
-const RESOLUTIONS = ['1K', '2K', '4K'];
+const MODEL_LABELS = IMAGE_MODELS.map((m) => m.label);
+const ASPECTS = ['16:9', '4:3', '1:1', '9:16', '3:2', '2:3', '3:4'];
 
 type PromptPreset = {
   tag: string;
@@ -64,53 +63,53 @@ const PROMPT_PRESETS: PromptPreset[] = [
   {
     tag: 'isometric',
     prompt:
-      'Using this 2D floor plan @Creation #1 as a guide for depth and spatial layout, generate a wide-angle isometric view of a @List #1 house. Maintain the exact proportions of the walls. Golden hour lighting.',
+      'Convert this 2D floor plan @Creation #1 into a 3D isometric cutaway. Roof removed, @List #1 style. Clean background.',
+  },
+  {
+    tag: 'top-down 3D',
+    prompt:
+      'Transform this floor plan @Creation #1 into a top-down 3D dollhouse view. @List #1 style, no roof.',
   },
   {
     tag: 'real shot',
     prompt:
-      'Turn it into a real photograph with people having fun.',
-  },
-  {
-    tag: 'aerial view',
-    prompt:
-      'Generate a realistic aerial drone shot looking down at the property from @Creation #1. Show the roof, garden and surrounding area in a @List #1 style.',
+      'Turn @Creation #1 into a real photograph of the interior. Eye-level from the entrance. @List #1 style.',
   },
   {
     tag: 'interior',
     prompt:
-      'Using @Creation #1 as reference, generate a photorealistic interior view of the living room in @List #1 style. Natural daylight from large windows, high detail furniture.',
+      'Generate a photorealistic interior view of the living room from @Creation #1. @List #1 style, natural daylight.',
   },
   {
     tag: 'night scene',
     prompt:
-      'Transform @Creation #1 into a dramatic night scene. Warm interior lighting glowing through windows, moonlit exterior, @List #1 aesthetic.',
+      'Convert @Creation #1 into a 3D isometric cutaway at night. @List #1 style, warm interior glow.',
   },
   {
     tag: 'sketch',
     prompt:
-      'Convert @Creation #1 into a hand-drawn architectural sketch style. Pencil lines, hatching, subtle watercolor wash, @List #1 mood.',
+      'Convert @Creation #1 into a hand-drawn architectural sketch. @List #1 mood.',
   },
   {
     tag: 'renovation',
     prompt:
-      'Show a before-and-after renovation of @Creation #1. Modernize the space with @List #1 design principles while keeping the same layout.',
+      'Show a renovation of @Creation #1 with @List #1 design, same layout.',
   },
   {
-    tag: 'seasonal',
+    tag: 'exterior',
     prompt:
-      'Render @Creation #1 surrounded by autumn foliage with warm fall colors. @List #1 style, cozy atmosphere, golden light.',
+      'Generate a photorealistic exterior facade from @Creation #1. @List #1 style, street view.',
   },
 ];
 
 export default function ImageGeneratorNode({ id, data }: NodeProps) {
   const { setNodes, getNodes, getEdges, deleteElements } = useReactFlow();
   const nodeData = data as ImageGeneratorNodeData;
-  const count = nodeData.count ?? 7;
-  const model = nodeData.model ?? MODELS[0];
+  const count = nodeData.count ?? 1;
+  const model = nodeData.model ?? MODEL_LABELS[0];
   const aspectRatio = nodeData.aspectRatio ?? '16:9';
-  const resolution = nodeData.resolution ?? '2K';
   const [generating, setGenerating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [showPresets, setShowPresets] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -158,6 +157,26 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
     deleteElements({ nodes: [{ id }] });
   }, [id, deleteElements]);
 
+  const onSave = useCallback(async () => {
+    const url = (data as ImageGeneratorNodeData).previewUrl;
+    if (!url) return;
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `generated-${Date.now()}.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      // Fallback: open in new tab
+      window.open(url, '_blank');
+    }
+  }, [data]);
+
   const cycleOption = useCallback(
     (field: string, options: string[], current: string) => {
       const idx = options.indexOf(current);
@@ -167,17 +186,27 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
     [updateField]
   );
 
-  const onGenerate = useCallback(() => {
+  const onGenerate = useCallback(async () => {
     setGenerating(true);
+    setError(null);
 
     const edges = getEdges();
     const nodes = getNodes();
     const incomingIds = edges.filter((e) => e.target === id).map((e) => e.source);
+
+    // Find connected Creation node for image input
+    const creationNode = nodes.find(
+      (n) => incomingIds.includes(n.id) && n.type === 'creation'
+    );
+    const imageUrl = creationNode
+      ? (creationNode.data as { imageUrl?: string }).imageUrl
+      : undefined;
+
+    // Find connected TextList for style reference (used in prompt only)
     const textListNode = nodes.find(
       (n) => incomingIds.includes(n.id) && n.type === 'textList'
     );
-
-    let selectedStyle = 'Default';
+    let selectedStyle = '';
     if (textListNode) {
       const td = textListNode.data as { items?: string[]; selectedIndex?: number };
       const items = td.items ?? [];
@@ -190,14 +219,45 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
       .filter((n) => outgoingIds.includes(n.id) && n.type === 'gallery')
       .map((n) => n.id);
 
-    const currentCount =
-      (getNodes().find((n) => n.id === id)?.data as ImageGeneratorNodeData)?.count ?? 7;
-    const images = Array.from({ length: currentCount }, (_, i) =>
-      makePlaceholder(selectedStyle, i)
-    );
+    const currentNode = getNodes().find((n) => n.id === id);
+    const currentData = currentNode?.data as ImageGeneratorNodeData;
+    const currentCount = currentData?.count ?? 1;
+    const currentModel = currentData?.model ?? MODEL_LABELS[0];
+    const currentAspect = currentData?.aspectRatio ?? '16:9';
 
-    setTimeout(() => {
-      /* Set preview on this node */
+    // Resolve model label to model id
+    const modelConfig = IMAGE_MODELS.find((m) => m.label === currentModel);
+    const modelId = modelConfig?.id ?? 'flux-1.1-pro';
+
+    // Build prompt — replace @mentions with actual values
+    let finalPrompt = currentData?.prompt || PROMPT_PRESETS[0].prompt;
+    if (selectedStyle) {
+      finalPrompt = finalPrompt.replace(/@List\s*#\d+/gi, selectedStyle);
+    }
+    // Remove remaining @mentions
+    finalPrompt = finalPrompt.replace(/@\w+\s*#\d+/gi, '').trim();
+
+    try {
+      const res = await fetch('/api/generate-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          modelId,
+          prompt: finalPrompt,
+          imageUrl,
+          aspectRatio: currentAspect,
+          count: currentCount,
+        }),
+      });
+
+      const result = await res.json();
+
+      if (!res.ok) {
+        throw new Error(result.error || 'Generation failed');
+      }
+
+      const images: string[] = result.images;
+
       setNodes((nds) =>
         nds.map((n) => {
           if (n.id === id) {
@@ -218,8 +278,13 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
           return n;
         })
       );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Generation failed';
+      setError(msg);
+      console.error('Generation error:', msg);
+    } finally {
       setGenerating(false);
-    }, 800);
+    }
   }, [id, getEdges, getNodes, setNodes]);
 
   const promptText =
@@ -329,31 +394,34 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
         {/* Controls row 1: count + model + aspect + resolution */}
         <div className="generator-options">
           <div className="option-pill" onClick={() => {
-            const next = ((count % 12) + 1);
+            const next = ((count % 4) + 1);
             updateField('count', next);
           }}>
             ×{count}
           </div>
-          <div
-            className="option-pill"
-            onClick={() => cycleOption('model', MODELS, model)}
+          <select
+            className="option-pill option-select"
+            value={model}
+            onChange={(e) => updateField('model', e.target.value)}
           >
-            {model}
-          </div>
+            {MODEL_LABELS.map((m) => (
+              <option key={m} value={m}>{m}</option>
+            ))}
+          </select>
           <div
             className="option-pill"
             onClick={() => cycleOption('aspectRatio', ASPECTS, aspectRatio)}
           >
             🖥 {aspectRatio}
           </div>
-          <div
-            className="option-pill"
-            onClick={() => cycleOption('resolution', RESOLUTIONS, resolution)}
-          >
-            {resolution}
-          </div>
           <div className="option-pill">⚙</div>
         </div>
+
+        {error && (
+          <div className="generator-error">
+            ⚠ {error}
+          </div>
+        )}
 
         {/* Action toolbar */}
         <div className="generator-toolbar">
@@ -368,7 +436,7 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
           <button className="toolbar-btn">↗</button>
           <button className="toolbar-btn">📋</button>
           <button className="toolbar-btn">🖼</button>
-          <button className="toolbar-btn">💾</button>
+          <button className="toolbar-btn" onClick={onSave} title="Save image">💾</button>
           <button className="toolbar-btn" onClick={onDelete}>🗑</button>
           <button className="toolbar-btn">⋯</button>
         </div>

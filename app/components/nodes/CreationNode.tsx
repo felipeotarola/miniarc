@@ -21,14 +21,18 @@ export default function CreationNode({ id, data }: NodeProps) {
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      const url = URL.createObjectURL(file);
-      setNodes((nds) =>
-        nds.map((n) =>
-          n.id === id
-            ? { ...n, data: { ...n.data, imageUrl: url, fileName: file.name } }
-            : n
-        )
-      );
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUri = reader.result as string;
+        setNodes((nds) =>
+          nds.map((n) =>
+            n.id === id
+              ? { ...n, data: { ...n.data, imageUrl: dataUri, fileName: file.name } }
+              : n
+          )
+        );
+      };
+      reader.readAsDataURL(file);
     },
     [id, setNodes]
   );
