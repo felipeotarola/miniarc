@@ -6,6 +6,7 @@ import { Handle, Position, NodeProps, useReactFlow } from '@xyflow/react';
 export type CreationNodeData = {
   label: string;
   imageUrl?: string;
+  fileName?: string;
 };
 
 export default function CreationNode({ id, data }: NodeProps) {
@@ -23,30 +24,50 @@ export default function CreationNode({ id, data }: NodeProps) {
       const url = URL.createObjectURL(file);
       setNodes((nds) =>
         nds.map((n) =>
-          n.id === id ? { ...n, data: { ...n.data, imageUrl: url } } : n
+          n.id === id
+            ? { ...n, data: { ...n.data, imageUrl: url, fileName: file.name } }
+            : n
         )
       );
     },
     [id, setNodes]
   );
 
+  const onReplace = useCallback(() => {
+    setNodes((nds) =>
+      nds.map((n) =>
+        n.id === id
+          ? { ...n, data: { ...n.data, imageUrl: undefined, fileName: undefined } }
+          : n
+      )
+    );
+  }, [id, setNodes]);
+
   return (
     <div className="node-container">
       <Handle type="target" position={Position.Left} className="node-handle" />
 
       <div className="node-header">
-        <span className="node-status green" />
+        <span className="node-header-icon">🖼️</span>
         <span className="node-title">{nodeData.label}</span>
         <button className="node-close" onClick={onDelete}>×</button>
       </div>
 
-      <div className="node-body">
+      <div className="node-body creation-body">
         {nodeData.imageUrl ? (
-          <img
-            src={nodeData.imageUrl}
-            alt="Uploaded"
-            className="creation-preview"
-          />
+          <div className="creation-image-wrap">
+            <img
+              src={nodeData.imageUrl}
+              alt="Uploaded"
+              className="creation-preview"
+            />
+            {nodeData.fileName && (
+              <div className="creation-filename">{nodeData.fileName}</div>
+            )}
+            <button className="creation-replace" onClick={onReplace}>
+              Replace
+            </button>
+          </div>
         ) : (
           <label className="creation-upload">
             <input

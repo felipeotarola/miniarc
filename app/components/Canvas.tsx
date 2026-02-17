@@ -74,8 +74,11 @@ const NODE_TEMPLATES: NodeTemplate[] = [
     icon: '⚡',
     description: 'Generate images with AI',
     defaultData: {
-      prompt: 'Using this 2D floor plan @Creation #1 as a …',
+      prompt: 'Using this 2D floor plan @Creation #1 as a guide for depth and spatial layout, generate a wide-angle isometric view of a @List #1 house. Maintain the exact proportions of the walls. Golden hour lighting.',
       count: 7,
+      model: 'Stable Diffusion',
+      aspectRatio: '16:9',
+      resolution: '2K',
     },
   },
   {
@@ -167,8 +170,8 @@ function FlowCanvas() {
           nodeTypes={nodeTypes}
           fitView
           proOptions={{ hideAttribution: true }}
-          defaultEdgeOptions={{ animated: true, style: { stroke: '#4ade80' } }}
-          connectionLineStyle={{ stroke: '#4ade80' }}
+          defaultEdgeOptions={{ animated: true, style: { stroke: '#6366f1', strokeWidth: 2 } }}
+          connectionLineStyle={{ stroke: '#6366f1', strokeWidth: 2 }}
           snapToGrid
           snapGrid={[16, 16]}
         >
