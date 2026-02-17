@@ -39,7 +39,54 @@ body {
 .canvas-area {
   flex: 1;
   height: 100vh;
+  position: relative;
 }
+
+/* ========== Save Status Bar ========== */
+.save-status-bar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: rgba(17, 17, 25, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--node-border);
+  border-radius: 8px;
+  padding: 6px 16px;
+}
+
+.workspace-name-input {
+  background: transparent;
+  border: none;
+  color: #e0e0e0;
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  width: 180px;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.workspace-name-input:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.workspace-name-input:focus {
+  background: rgba(255, 255, 255, 0.08);
+  outline: 1px solid var(--accent);
+}
+
+.save-status {
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.save-status-saved { color: #4ade80; }
+.save-status-saving { color: #facc15; }
+.save-status-unsaved { color: #94a3b8; }
+.save-status-error { color: #f87171; }
 
 /* ========== Sidebar ========== */
 .sidebar {

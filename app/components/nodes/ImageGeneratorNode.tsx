@@ -194,18 +194,51 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
     const nodes = getNodes();
     const incomingIds = edges.filter((e) => e.target === id).map((e) => e.source);
 
-    // Find connected Creation node for image input
+    // Traverse upstream through the graph to find a Creation node
+    // (handles cases where this generator is not directly connected to Creation)
+    function findUpstreamNode(startId: string, targetType: string, maxDepth = 5): typeof nodes[number] | undefined {
+      const visited = new Set<string>();
+      const queue: { nodeId: string; depth: number }[] = [];
+
+      // Start with direct incoming connections
+      const directIncoming = edges.filter((e) => e.target === startId).map((e) => e.source);
+      for (const srcId of directIncoming) {
+        queue.push({ nodeId: srcId, depth: 1 });
+      }
+
+      while (queue.length > 0) {
+        const { nodeId, depth } = queue.shift()!;
+        if (visited.has(nodeId)) continue;
+        visited.add(nodeId);
+
+        const node = nodes.find((n) => n.id === nodeId);
+        if (!node) continue;
+        if (node.type === targetType) return node;
+
+        if (depth < maxDepth) {
+          const upstreamIds = edges.filter((e) => e.target === nodeId).map((e) => e.source);
+          for (const srcId of upstreamIds) {
+            if (!visited.has(srcId)) {
+              queue.push({ nodeId: srcId, depth: depth + 1 });
+            }
+          }
+        }
+      }
+      return undefined;
+    }
+
+    // Find Creation node — first check direct connections, then traverse upstream
     const creationNode = nodes.find(
       (n) => incomingIds.includes(n.id) && n.type === 'creation'
-    );
+    ) || findUpstreamNode(id, 'creation');
     const imageUrl = creationNode
       ? (creationNode.data as { imageUrl?: string }).imageUrl
       : undefined;
 
-    // Find connected TextList for style reference (used in prompt only)
+    // Find TextList node — first check direct connections, then traverse upstream
     const textListNode = nodes.find(
       (n) => incomingIds.includes(n.id) && n.type === 'textList'
-    );
+    ) || findUpstreamNode(id, 'textList');
     let selectedStyle = '';
     if (textListNode) {
       const td = textListNode.data as { items?: string[]; selectedIndex?: number };
@@ -236,6 +269,14 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
     }
     // Remove remaining @mentions
     finalPrompt = finalPrompt.replace(/@\w+\s*#\d+/gi, '').trim();
+
+    // Validate: if prompt originally referenced @Creation but no image found, error early
+    const promptReferencesImage = /@Creation/i.test(currentData?.prompt || PROMPT_PRESETS[0].prompt);
+    if (promptReferencesImage && !imageUrl) {
+      setError('No floor plan connected. Connect a Creation node with an image to this generator.');
+      setGenerating(false);
+      return;
+    }
 
     try {
       // Phase 1: If this is an isometric/3D request with a floor plan image,

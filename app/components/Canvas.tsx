@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState, useEffect } from 'react';
 import {
   ReactFlow,
   Background,
@@ -23,6 +23,7 @@ import ImageGeneratorNode from './nodes/ImageGeneratorNode';
 import GalleryNode from './nodes/GalleryNode';
 import VideoGeneratorNode from './nodes/VideoGeneratorNode';
 import { v4 as uuid } from 'uuid';
+import { supabase, type Workspace } from '@/app/lib/supabase';
 
 const nodeTypes = {
   creation: CreationNode,
@@ -162,24 +163,192 @@ function Sidebar() {
 }
 
 /* ===================== Flow Canvas ===================== */
+const AUTOSAVE_DELAY = 2000; // ms debounce
+
 function FlowCanvas() {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const [workspaceName, setWorkspaceName] = useState('Untitled Project');
+  const [saveStatus, setSaveStatus] = useState<'saved' | 'saving' | 'unsaved' | 'error'>('saved');
+  const [loaded, setLoaded] = useState(false);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reactFlow = useReactFlow();
+
+  // --- Load workspace on mount ---
+  useEffect(() => {
+    async function loadWorkspace() {
+      try {
+        // Try to get the most recently updated workspace
+        const { data, error } = await supabase
+          .from('workspaces')
+          .select('*')
+          .order('updated_at', { ascending: false })
+          .limit(1)
+          .single();
+
+        if (error && error.code === 'PGRST116') {
+          // No workspace exists — create one
+          const { data: newWs, error: createErr } = await supabase
+            .from('workspaces')
+            .insert({ name: 'Untitled Project', nodes: [], edges: [] })
+            .select()
+            .single();
+
+          if (createErr) throw createErr;
+          setWorkspaceId(newWs.id);
+          setWorkspaceName(newWs.name);
+          setLoaded(true);
+          return;
+        }
+
+        if (error) throw error;
+
+        const ws = data as Workspace;
+        setWorkspaceId(ws.id);
+        setWorkspaceName(ws.name);
+
+        // Restore nodes and edges
+        if (ws.nodes && Array.isArray(ws.nodes) && ws.nodes.length > 0) {
+          setNodes(ws.nodes as Node[]);
+        }
+        if (ws.edges && Array.isArray(ws.edges) && ws.edges.length > 0) {
+          setEdges(ws.edges as Edge[]);
+        }
+
+        // Restore viewport
+        if (ws.viewport) {
+          setTimeout(() => {
+            reactFlow.setViewport(ws.viewport);
+          }, 100);
+        }
+
+        // Rebuild counters from loaded nodes
+        (ws.nodes as Node[]).forEach((n) => {
+          const label = (n.data as { label?: string })?.label || '';
+          const match = label.match(/#(\d+)$/);
+          if (match && n.type) {
+            const num = parseInt(match[1], 10);
+            if (!counters[n.type] || num > counters[n.type]) {
+              counters[n.type] = num;
+            }
+          }
+        });
+
+        setLoaded(true);
+      } catch (err) {
+        console.error('Failed to load workspace:', err);
+        setLoaded(true); // Allow using the canvas even if load fails
+      }
+    }
+
+    loadWorkspace();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // --- Auto-save with debounce ---
+  const saveWorkspace = useCallback(async () => {
+    if (!workspaceId || !loaded) return;
+
+    setSaveStatus('saving');
+    try {
+      const viewport = reactFlow.getViewport();
+      const { error } = await supabase
+        .from('workspaces')
+        .update({
+          nodes: reactFlow.getNodes(),
+          edges: reactFlow.getEdges(),
+          viewport,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', workspaceId);
+
+      if (error) throw error;
+      setSaveStatus('saved');
+    } catch (err) {
+      console.error('Auto-save failed:', err);
+      setSaveStatus('error');
+    }
+  }, [workspaceId, loaded, reactFlow]);
+
+  const debouncedSave = useCallback(() => {
+    if (!loaded) return;
+    setSaveStatus('unsaved');
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      saveWorkspace();
+    }, AUTOSAVE_DELAY);
+  }, [saveWorkspace, loaded]);
+
+  // Trigger auto-save on node/edge changes
+  const handleNodesChange = useCallback(
+    (changes: Parameters<typeof onNodesChange>[0]) => {
+      onNodesChange(changes);
+      debouncedSave();
+    },
+    [onNodesChange, debouncedSave]
+  );
+
+  const handleEdgesChange = useCallback(
+    (changes: Parameters<typeof onEdgesChange>[0]) => {
+      onEdgesChange(changes);
+      debouncedSave();
+    },
+    [onEdgesChange, debouncedSave]
+  );
 
   const onConnect: OnConnect = useCallback(
-    (params) => setEdges((eds) => addEdge({ ...params, animated: true }, eds)),
-    [setEdges]
+    (params) => {
+      setEdges((eds) => addEdge({ ...params, animated: true }, eds));
+      debouncedSave();
+    },
+    [setEdges, debouncedSave]
   );
+
+  // --- Rename workspace ---
+  const renameWorkspace = useCallback(
+    async (newName: string) => {
+      setWorkspaceName(newName);
+      if (!workspaceId) return;
+      await supabase
+        .from('workspaces')
+        .update({ name: newName, updated_at: new Date().toISOString() })
+        .eq('id', workspaceId);
+    },
+    [workspaceId]
+  );
+
+  const statusIndicator = {
+    saved: '✓ Saved',
+    saving: '⟳ Saving…',
+    unsaved: '● Unsaved',
+    error: '✗ Save failed',
+  };
 
   return (
     <div className="canvas-wrapper">
       <Sidebar />
       <div className="canvas-area">
+        {/* Save status bar */}
+        <div className="save-status-bar">
+          <input
+            className="workspace-name-input"
+            value={workspaceName}
+            onChange={(e) => setWorkspaceName(e.target.value)}
+            onBlur={(e) => renameWorkspace(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            }}
+            spellCheck={false}
+          />
+          <span className={`save-status save-status-${saveStatus}`}>
+            {statusIndicator[saveStatus]}
+          </span>
+        </div>
         <ReactFlow
           nodes={nodes}
           edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
+          onNodesChange={handleNodesChange}
+          onEdgesChange={handleEdgesChange}
           onConnect={onConnect}
           nodeTypes={nodeTypes}
           fitView

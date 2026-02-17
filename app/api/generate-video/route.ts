@@ -81,6 +81,9 @@ export async function POST(req: NextRequest) {
     } else if (model.id === 'wan-2.1') {
       input.aspect_ratio = '16:9';
       input.fast_mode = 'balanced';
+    } else if (model.id === 'kling-v2.1') {
+      input.duration = body.duration ? parseInt(body.duration, 10) : 5;
+      input.mode = 'pro';
     }
 
     const output = await replicate.run(model.replicate as `${string}/${string}`, { input });

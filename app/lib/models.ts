@@ -152,6 +152,15 @@ export const VIDEO_MODELS: VideoModel[] = [
     supportsImg2Vid: false,
     durations: ['5s'],
   },
+  {
+    id: 'kling-v2.1',
+    label: 'Kling v2.5 Turbo Pro',
+    replicate: 'kwaivgi/kling-v2.5-turbo-pro',
+    supportsImg2Vid: true,
+    startFrameField: 'start_image',
+    endFrameField: 'end_image',
+    durations: ['5s', '10s'],
+  },
 ];
 
 export function getImageModel(id: string): ImageModel | undefined {
