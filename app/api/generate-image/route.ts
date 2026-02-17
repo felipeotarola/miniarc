@@ -46,7 +46,7 @@ const STYLE_DETAILS: Record<string, string> = {
 };
 
 /** Enrich a short user prompt with detailed architectural instructions */
-function enrichPrompt(userPrompt: string, hasImage: boolean): string {
+function enrichPrompt(userPrompt: string, hasImage: boolean, roomAnalysis?: string): string {
   const lower = userPrompt.toLowerCase();
 
   // Detect if this is an isometric/3D cutaway request
@@ -70,20 +70,59 @@ function enrichPrompt(userPrompt: string, hasImage: boolean): string {
       ? 'Nighttime mood: warm interior lighting glowing from each room, dark exterior, cozy atmosphere.'
       : 'Warm golden hour sunlight, long soft shadows, soft global illumination. Realistic window light from one side.';
 
+    // Build the room-specific furnishing instructions
+    let roomInstructions: string;
+    if (roomAnalysis) {
+      roomInstructions = [
+        '=== EXACT ROOM LAYOUT (from floor plan analysis) ===',
+        roomAnalysis,
+        '=== END ROOM LAYOUT ===',
+        '',
+        'CRITICAL: The floor plan contains ONLY the rooms listed above. Do NOT add, invent, or hallucinate any rooms that are not in the list above.',
+        'Do NOT add a kitchen unless "Kitchen" is explicitly listed above.',
+        'Do NOT add a living room unless "Living Room" is explicitly listed above.',
+        'Do NOT add a dining room unless "Dining Room" is explicitly listed above.',
+        'Do NOT add a balcony or terrace unless explicitly listed above.',
+        'Do NOT add any room, space, or area that is not explicitly listed above.',
+        '',
+        'Furnish ONLY the rooms listed above with appropriate furniture:',
+        '– Rooms labeled "Bedroom": double bed, side tables, wardrobe, rug',
+        '– Rooms labeled "Bathroom": shower/bath, toilet, sink, mirror',
+        '– Rooms labeled "Ensuite": shower, toilet, sink (smaller than main bathroom)',
+        '– Rooms labeled "Kitchen": cabinets, fridge, stove, counter',
+        '– Rooms labeled "Living": sofa, coffee table, TV unit, rug',
+        '– Staircase areas: render stairs going down, no furniture',
+        '– Hallway/corridor: keep mostly empty, maybe a small console table',
+        '– Any unlabeled room: leave empty or add minimal neutral furniture',
+      ].join('\n');
+    } else {
+      roomInstructions = [
+        'Furnish rooms logically based on what is visible in the floor plan:',
+        '– Bedrooms: double bed, side tables, wardrobe',
+        '– Bathroom: shower, toilet, sink',
+        '– Ensuite: shower, toilet, sink (smaller)',
+        '– Staircase: render stairs, no furniture',
+        '',
+        'CRITICAL: Do NOT add any rooms that are not visible in the floor plan.',
+        'Do NOT hallucinate or invent rooms. Only render what is shown.',
+      ].join('\n');
+    }
+
     return [
       'Transform the uploaded 2D architectural floor plan into a high-quality 3D isometric cutaway render.',
       '',
-      'Use the floor plan strictly as the layout blueprint — preserve all wall positions, room proportions, door placements, and window locations exactly as shown.',
+      'STRICT LAYOUT RULES:',
+      '- Use the floor plan as the EXACT layout blueprint.',
+      '- Preserve ALL wall positions, room proportions, door placements, and window locations EXACTLY as shown.',
+      '- The number of rooms in the 3D render MUST match the number of rooms in the floor plan. No more, no less.',
+      '- Do NOT add any rooms, spaces, or areas that do not exist in the original floor plan.',
+      '- Do NOT merge rooms or split rooms.',
       '',
       'Remove the roof entirely. Render as a dollhouse-style cutaway with all interior rooms visible. No roof, no ceiling, no attic.',
       '',
       `Style: realistic architectural visualization. ${styleDetail}`,
       '',
-      'Furnish rooms logically:',
-      '– Bedrooms: double bed, side tables, wardrobe',
-      '– Bathroom: shower, toilet, sink',
-      '– Living area: sectional sofa, coffee table, TV unit',
-      '– Kitchen: modern cabinets, fridge, stove, island or counter',
+      roomInstructions,
       '',
       lighting,
       '',
@@ -93,7 +132,7 @@ function enrichPrompt(userPrompt: string, hasImage: boolean): string {
       '',
       'Ultra-detailed, physically accurate lighting, cinematic render, soft shadows, realistic materials, subtle reflections, ambient occlusion.',
       '',
-      'Do not modify the layout. Do not change wall positions. Only convert 2D to 3D.',
+      'FINAL REMINDER: The 3D model must contain EXACTLY the same rooms as the floor plan. Do not add or remove any rooms. Do not hallucinate rooms that are not in the floor plan.',
       '',
       `User instructions: ${userPrompt}`,
     ].join('\n');
@@ -132,6 +171,7 @@ export async function POST(req: NextRequest) {
       imageUrl,
       aspectRatio = '16:9',
       count = 1,
+      roomAnalysis,
     } = body;
 
     if (!prompt) {
@@ -144,7 +184,7 @@ export async function POST(req: NextRequest) {
     }
 
     const hasImage = !!(imageUrl && !imageUrl.startsWith('blob:'));
-    const enrichedPrompt = enrichPrompt(prompt, hasImage);
+    const enrichedPrompt = enrichPrompt(prompt, hasImage, roomAnalysis || undefined);
 
     // Build input based on model
     const input: Record<string, unknown> = {

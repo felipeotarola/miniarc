@@ -238,6 +238,29 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
     finalPrompt = finalPrompt.replace(/@\w+\s*#\d+/gi, '').trim();
 
     try {
+      // Phase 1: If this is an isometric/3D request with a floor plan image,
+      // first analyze the floor plan to extract exact room descriptions
+      let roomAnalysis: string | undefined;
+      const isFloorPlanRequest = /isometric|cutaway|dollhouse|top-down 3d|floor plan/i.test(finalPrompt);
+
+      if (imageUrl && isFloorPlanRequest && !imageUrl.startsWith('blob:')) {
+        try {
+          const analyzeRes = await fetch('/api/analyze-floorplan', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ imageUrl }),
+          });
+          const analyzeResult = await analyzeRes.json();
+          if (analyzeRes.ok && analyzeResult.analysis) {
+            roomAnalysis = analyzeResult.analysis;
+          }
+        } catch (analyzeErr) {
+          console.warn('Floor plan analysis failed, proceeding without it:', analyzeErr);
+          // Continue without analysis — the prompt still has basic instructions
+        }
+      }
+
+      // Phase 2: Generate the image with the enriched prompt + room analysis
       const res = await fetch('/api/generate-image', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -247,6 +270,7 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
           imageUrl,
           aspectRatio: currentAspect,
           count: currentCount,
+          roomAnalysis,
         }),
       });
 
