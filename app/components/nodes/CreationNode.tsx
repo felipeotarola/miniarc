@@ -2,6 +2,7 @@
 
 import React, { useCallback } from 'react';
 import { Handle, Position, NodeProps, useReactFlow } from '@xyflow/react';
+import NodeIcon from '../icons/NodeIcon';
 
 export type CreationNodeData = {
   label: string;
@@ -52,9 +53,9 @@ export default function CreationNode({ id, data }: NodeProps) {
       <Handle type="target" position={Position.Left} className="node-handle" />
 
       <div className="node-header">
-        <span className="node-header-icon">🖼️</span>
+        <span className="node-header-icon"><NodeIcon kind="creation" size={16} /></span>
         <span className="node-title">{nodeData.label}</span>
-        <button className="node-close" onClick={onDelete}>×</button>
+        <button className="node-close" onClick={onDelete}>x</button>
       </div>
 
       <div className="node-body creation-body">
@@ -80,7 +81,7 @@ export default function CreationNode({ id, data }: NodeProps) {
               onChange={onImageUpload}
               hidden
             />
-            <div className="upload-icon">📁</div>
+            <div className="upload-icon">UP</div>
             <span>Click to upload image</span>
           </label>
         )}
@@ -90,3 +91,4 @@ export default function CreationNode({ id, data }: NodeProps) {
     </div>
   );
 }
+

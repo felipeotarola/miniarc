@@ -1,0 +1,15 @@
+{
+  "clips": [
+    "./tmp/shot-01.mp4",
+    "./tmp/shot-02.mp4",
+    "./tmp/shot-03.mp4"
+  ],
+  "overlay": {
+    "floorplanPath": "./tmp/floorplan.png",
+    "x": 24,
+    "y": 24,
+    "width": 280
+  },
+  "musicPath": "./tmp/music.mp3",
+  "outputPath": "./public/renders/tour-demo.mp4"
+}

@@ -3,6 +3,7 @@
 import React, { useCallback, useState, useRef, useEffect } from 'react';
 import { Handle, Position, NodeProps, useReactFlow } from '@xyflow/react';
 import { IMAGE_MODELS } from '@/app/lib/models';
+import NodeIcon from '../icons/NodeIcon';
 
 export type ImageGeneratorNodeData = {
   label: string;
@@ -227,7 +228,7 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
       return undefined;
     }
 
-    // Find Creation node — first check direct connections, then traverse upstream
+    // Find Creation node  first check direct connections, then traverse upstream
     const creationNode = nodes.find(
       (n) => incomingIds.includes(n.id) && n.type === 'creation'
     ) || findUpstreamNode(id, 'creation');
@@ -235,7 +236,7 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
       ? (creationNode.data as { imageUrl?: string }).imageUrl
       : undefined;
 
-    // Find TextList node — first check direct connections, then traverse upstream
+    // Find TextList node  first check direct connections, then traverse upstream
     const textListNode = nodes.find(
       (n) => incomingIds.includes(n.id) && n.type === 'textList'
     ) || findUpstreamNode(id, 'textList');
@@ -262,7 +263,7 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
     const modelConfig = IMAGE_MODELS.find((m) => m.label === currentModel);
     const modelId = modelConfig?.id ?? 'flux-1.1-pro';
 
-    // Build prompt — replace @mentions with actual values
+    // Build prompt  replace @mentions with actual values
     let finalPrompt = currentData?.prompt || PROMPT_PRESETS[0].prompt;
     if (selectedStyle) {
       finalPrompt = finalPrompt.replace(/@List\s*#\d+/gi, selectedStyle);
@@ -297,7 +298,7 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
           }
         } catch (analyzeErr) {
           console.warn('Floor plan analysis failed, proceeding without it:', analyzeErr);
-          // Continue without analysis — the prompt still has basic instructions
+          // Continue without analysis  the prompt still has basic instructions
         }
       }
 
@@ -364,9 +365,9 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
       <Handle type="target" position={Position.Left} className="node-handle" />
 
       <div className="node-header">
-        <span className="node-header-icon">🖼️</span>
+        <span className="node-header-icon"><NodeIcon kind="imageGenerator" size={16} /></span>
         <span className="node-title">{nodeData.label}</span>
-        <button className="node-close" onClick={onDelete}>×</button>
+        <button className="node-close" onClick={onDelete}>x</button>
       </div>
 
       {/* Preview area */}
@@ -374,8 +375,8 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
         {nodeData.previewUrl ? (
           <>
             <img src={nodeData.previewUrl} alt="Preview" className="generator-preview-img" />
-            <span className="preview-badge top-left">🔲 {count}</span>
-            <span className="preview-badge top-right">2752 × 1536</span>
+            <span className="preview-badge top-left">x{count}</span>
+            <span className="preview-badge top-right">2752 x 1536</span>
           </>
         ) : (
           <div className="generator-preview-empty">
@@ -402,7 +403,7 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
               className="preset-tag preset-more"
               onClick={() => setShowPresets(!showPresets)}
             >
-              more ▾
+              more v
             </button>
             {showPresets && (
               <div className="preset-dropdown">
@@ -414,7 +415,7 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
                   >
                     <span className="preset-dropdown-tag">{preset.tag}</span>
                     <span className="preset-dropdown-preview">
-                      {preset.prompt.slice(0, 80)}…
+                      {preset.prompt.slice(0, 80)}...
                     </span>
                   </button>
                 ))}
@@ -426,8 +427,8 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
                     setEditing(true);
                   }}
                 >
-                  <span className="preset-dropdown-tag">✏️ custom</span>
-                  <span className="preset-dropdown-preview">Write your own prompt…</span>
+                  <span className="preset-dropdown-tag">edit custom</span>
+                  <span className="preset-dropdown-preview">Write your own prompt...</span>
                 </button>
               </div>
             )}
@@ -443,7 +444,7 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
               ref={textareaRef}
               className="prompt-textarea"
               value={nodeData.prompt || ''}
-              placeholder="Enter your prompt… Use @Creation #1, @List #1 to reference nodes"
+              placeholder="Enter your prompt... Use @Creation #1, @List #1 to reference nodes"
               onChange={(e) => updateField('prompt', e.target.value)}
               onBlur={() => setEditing(false)}
               onKeyDown={(e) => {
@@ -462,7 +463,7 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
             const next = ((count % 4) + 1);
             updateField('count', next);
           }}>
-            ×{count}
+            x{count}
           </div>
           <select
             className="option-pill option-select"
@@ -477,14 +478,14 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
             className="option-pill"
             onClick={() => cycleOption('aspectRatio', ASPECTS, aspectRatio)}
           >
-            🖥 {aspectRatio}
+            AR {aspectRatio}
           </div>
-          <div className="option-pill">⚙</div>
+          <div className="option-pill">SET</div>
         </div>
 
         {error && (
           <div className="generator-error">
-            ⚠ {error}
+            ! {error}
           </div>
         )}
 
@@ -495,15 +496,15 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
             onClick={onGenerate}
             disabled={generating}
           >
-            {generating ? '⏳' : '▶'}
+            {generating ? '...' : '>'}
           </button>
-          <button className="toolbar-btn">🔗</button>
-          <button className="toolbar-btn">↗</button>
-          <button className="toolbar-btn">📋</button>
-          <button className="toolbar-btn">🖼</button>
-          <button className="toolbar-btn" onClick={onSave} title="Save image">💾</button>
-          <button className="toolbar-btn" onClick={onDelete}>🗑</button>
-          <button className="toolbar-btn">⋯</button>
+          <button className="toolbar-btn">L</button>
+          <button className="toolbar-btn">O</button>
+          <button className="toolbar-btn">C</button>
+          <button className="toolbar-btn">I</button>
+          <button className="toolbar-btn" onClick={onSave} title="Save image">S</button>
+          <button className="toolbar-btn" onClick={onDelete}>D</button>
+          <button className="toolbar-btn">...</button>
         </div>
       </div>
 
@@ -511,3 +512,4 @@ export default function ImageGeneratorNode({ id, data }: NodeProps) {
     </div>
   );
 }
+

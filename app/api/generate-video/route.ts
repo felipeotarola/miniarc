@@ -16,6 +16,9 @@ function dataUriToFile(dataUri: string): File {
 
 function toFileIfDataUri(url: string | undefined): string | File | undefined {
   if (!url) return undefined;
+  if (url.startsWith('blob:')) {
+    throw new Error('Blob URLs are browser-local. Convert frames to data URLs before calling /api/generate-video.');
+  }
   return url.startsWith('data:') ? dataUriToFile(url) : url;
 }
 

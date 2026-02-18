@@ -1,8 +1,9 @@
-'use client';
+﻿'use client';
 
-import React, { useCallback, useState, useRef, useEffect } from 'react';
+import React, { useCallback, useState, useRef, useEffect, useMemo } from 'react';
 import { Handle, Position, NodeProps, useReactFlow } from '@xyflow/react';
 import { VIDEO_MODELS } from '@/app/lib/models';
+import NodeIcon from '../icons/NodeIcon';
 
 export type VideoGeneratorNodeData = {
   label: string;
@@ -15,6 +16,32 @@ export type VideoGeneratorNodeData = {
   resolution?: string;
   cameraMotion?: string;
 };
+
+type GalleryNodeData = {
+  videos?: string[];
+};
+
+async function blobUrlToDataUri(blobUrl: string): Promise<string> {
+  const res = await fetch(blobUrl);
+  if (!res.ok) {
+    throw new Error(`Could not read local frame (${res.status})`);
+  }
+  const blob = await res.blob();
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('Failed to convert frame URL'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function normalizeFrameUrlForApi(url?: string): Promise<string | undefined> {
+  if (!url) return undefined;
+  if (url.startsWith('blob:')) {
+    return await blobUrlToDataUri(url);
+  }
+  return url;
+}
 
 /* Render prompt with @mention badges */
 function PromptDisplay({ text }: { text: string }) {
@@ -76,14 +103,24 @@ const VIDEO_PRESETS: VideoPreset[] = [
       'Start from a high angle looking down at the roof and gradually descend and push forward, revealing the exterior facade, then continuing through a window into the interior. Smooth crane-like motion, golden hour lighting, subtle parallax, cinematic architectural visualization.',
   },
   {
+    tag: '2d -> 3d morph',
+    prompt:
+      'Begin with a flat 2D architectural floor plan viewed from directly above. The camera slowly pushes in as walls rise, textures appear, furniture materializes, and the scene transforms into a fully photorealistic 3D interior. Maintain strict room layout consistency with the source plan while transitioning smoothly from blueprint line art to cinematic 3D space. End in a natural interior camera angle with warm realistic lighting and subtle parallax.',
+  },
+  {
+    tag: 'walls lift',
+    prompt:
+      'Start with a perfectly flat top-down 2D floor plan blueprint, clean white background, black linework. Camera slowly pushes in and tilts from orthographic top view toward a cinematic isometric angle. As the move begins, exterior walls extrude upward from the drawn lines, then interior partition walls rise next in the exact same layout. Doors and windows cut in naturally, floor materials fade in, furniture assembles room by room, and lighting transitions from flat diagram to warm photorealistic golden-hour interior. Preserve strict spatial consistency with the original floor plan at every moment. End on a fully realized 3D dollhouse/interior shot with smooth motion, subtle parallax, no jump cuts, no layout drift, no surreal geometry.',
+  },
+  {
     tag: 'room-by-room',
     prompt:
-      'Slow panning shot moving through each room sequentially — living room, kitchen, bedroom, bathroom — with brief pauses at each space. Steady glide cam motion, warm interior lighting, focus on architectural details and furniture placement. Interior residential space, clean minimalist aesthetic.',
+      'Slow panning shot moving through each room sequentially  living room, kitchen, bedroom, bathroom  with brief pauses at each space. Steady glide cam motion, warm interior lighting, focus on architectural details and furniture placement. Interior residential space, clean minimalist aesthetic.',
   },
   {
     tag: 'dramatic reveal',
     prompt:
-      'Begin with a tight close-up on an architectural detail — a door handle or window frame — then slowly pull back to reveal the full room in a dramatic wide shot. Rack focus transition, warm golden hour light streaming through windows, cinematic depth of field, photorealistic 3D render.',
+      'Begin with a tight close-up on an architectural detail  a door handle or window frame  then slowly pull back to reveal the full room in a dramatic wide shot. Rack focus transition, warm golden hour light streaming through windows, cinematic depth of field, photorealistic 3D render.',
   },
   {
     tag: 'night ambiance',
@@ -175,34 +212,110 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
     [updateField]
   );
 
+  const availableDurations = useMemo(() => {
+    const selected = VIDEO_MODELS.find((m) => m.label === model);
+    return selected?.durations?.length ? selected.durations : ['5s'];
+  }, [model]);
+
+  useEffect(() => {
+    if (!availableDurations.includes(duration)) {
+      updateField('duration', availableDurations[0]);
+    }
+  }, [availableDurations, duration, updateField]);
+
+  const connectedSources = useMemo(() => {
+    const edges = getEdges();
+    const nodes = getNodes();
+    const incomingEdges = edges.filter((e) => e.target === id);
+
+    const labelFor = (sourceId: string) => {
+      const srcNode = nodes.find((n) => n.id === sourceId);
+      const label = (srcNode?.data as { label?: string } | undefined)?.label;
+      return label ?? sourceId;
+    };
+
+    const startEdge = incomingEdges.find((e) => e.targetHandle === 'start');
+    const endEdge = incomingEdges.find((e) => e.targetHandle === 'end');
+
+    return {
+      start: startEdge ? labelFor(startEdge.source) : null,
+      end: endEdge ? labelFor(endEdge.source) : null,
+    };
+  }, [id, getEdges, getNodes]);
+
   /* Pull start/end frames from connected Gallery or Image Generator nodes */
   const pullFrames = useCallback(() => {
     const edges = getEdges();
     const nodes = getNodes();
-    const incomingIds = edges.filter((e) => e.target === id).map((e) => e.source);
+    const incomingEdges = edges.filter((e) => e.target === id);
 
-    // Look for connected gallery or image generator nodes
-    for (const srcId of incomingIds) {
-      const srcNode = nodes.find((n) => n.id === srcId);
-      if (!srcNode) continue;
+    const getSourceFrames = (sourceId: string) => {
+      const srcNode = nodes.find((n) => n.id === sourceId);
+      if (!srcNode) return null;
 
       if (srcNode.type === 'gallery') {
         const images = (srcNode.data as { images?: string[] }).images ?? [];
-        if (images.length >= 2) {
-          return { start: images[0], end: images[images.length - 1] };
-        }
-        if (images.length === 1) {
-          return { start: images[0], end: images[0] };
-        }
+        if (images.length === 0) return null;
+        return {
+          start: images[0],
+          end: images[images.length - 1],
+        };
       }
+
       if (srcNode.type === 'imageGenerator') {
         const preview = (srcNode.data as { previewUrl?: string }).previewUrl;
-        if (preview) {
-          return { start: preview, end: preview };
-        }
+        if (!preview) return null;
+        return { start: preview, end: preview };
       }
+
+      if (srcNode.type === 'creation') {
+        const imageUrl = (srcNode.data as { imageUrl?: string }).imageUrl;
+        if (!imageUrl) return null;
+        return { start: imageUrl, end: imageUrl };
+      }
+
+      return null;
+    };
+
+    const startEdge = incomingEdges.find((e) => e.targetHandle === 'start');
+    const endEdge = incomingEdges.find((e) => e.targetHandle === 'end');
+    const unassignedEdges = incomingEdges.filter((e) => !e.targetHandle);
+
+    let startFrame: string | undefined;
+    let endFrame: string | undefined;
+
+    if (startEdge) {
+      const sourceFrames = getSourceFrames(startEdge.source);
+      startFrame = sourceFrames?.start;
     }
-    return null;
+
+    if (endEdge) {
+      const sourceFrames = getSourceFrames(endEdge.source);
+      endFrame = sourceFrames?.end;
+    }
+
+    const fallbackFrames = unassignedEdges
+      .map((e) => getSourceFrames(e.source))
+      .filter((f): f is { start: string; end: string } => Boolean(f));
+
+    if (!startFrame && fallbackFrames.length > 0) {
+      startFrame = fallbackFrames[0].start;
+    }
+
+    if (!endFrame && fallbackFrames.length > 1) {
+      // Keep legacy behavior for old graphs: second connection drives end frame.
+      endFrame = fallbackFrames[1].start;
+    }
+
+    if (!endFrame && fallbackFrames.length > 0) {
+      endFrame = fallbackFrames[0].end;
+    }
+
+    if (!startFrame && endFrame) startFrame = endFrame;
+    if (!endFrame && startFrame) endFrame = startFrame;
+
+    if (!startFrame || !endFrame) return null;
+    return { start: startFrame, end: endFrame };
   }, [id, getEdges, getNodes]);
 
   const onGenerate = useCallback(async () => {
@@ -224,6 +337,12 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
     const currentNode = getNodes().find((n) => n.id === id);
     const currentData = currentNode?.data as VideoGeneratorNodeData;
     const currentModel = currentData?.model ?? MODEL_LABELS[0];
+    const chosenStartFrame = frames?.start ?? currentData?.startFrame;
+    const chosenEndFrame = frames?.end ?? currentData?.endFrame;
+    const outgoingIds = getEdges().filter((e) => e.source === id).map((e) => e.target);
+    const galleryNodeIds = getNodes()
+      .filter((n) => outgoingIds.includes(n.id) && n.type === 'gallery')
+      .map((n) => n.id);
 
     // Resolve model label to model id
     const modelConfig = VIDEO_MODELS.find((m) => m.label === currentModel);
@@ -232,14 +351,18 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
     const finalPrompt = currentData?.prompt || VIDEO_PRESETS[0].prompt;
 
     try {
+      const startFrameUrl = await normalizeFrameUrlForApi(chosenStartFrame);
+      const endFrameUrl = await normalizeFrameUrlForApi(chosenEndFrame);
+
       const res = await fetch('/api/generate-video', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           modelId,
           prompt: finalPrompt,
-          startFrameUrl: frames?.start,
-          endFrameUrl: frames?.end,
+          startFrameUrl,
+          endFrameUrl,
+          duration,
         }),
       });
 
@@ -250,11 +373,21 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
       }
 
       setNodes((nds) =>
-        nds.map((n) =>
-          n.id === id
-            ? { ...n, data: { ...n.data, videoUrl: result.videoUrl } }
-            : n
-        )
+        nds.map((n) => {
+          if (n.id === id) {
+            return { ...n, data: { ...n.data, videoUrl: result.videoUrl } };
+          }
+          if (galleryNodeIds.includes(n.id)) {
+            return {
+              ...n,
+              data: {
+                ...n.data,
+                videos: [...((n.data as GalleryNodeData).videos ?? []), result.videoUrl],
+              },
+            };
+          }
+          return n;
+        })
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Video generation failed';
@@ -263,7 +396,64 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
     } finally {
       setGenerating(false);
     }
-  }, [id, pullFrames, getNodes, setNodes]);
+  }, [id, pullFrames, getEdges, getNodes, setNodes, duration]);
+
+  const onLoadFrames = useCallback(() => {
+    const frames = pullFrames();
+    if (!frames) {
+      setError('No connected frame sources found for START/END.');
+      return;
+    }
+    setError(null);
+    setNodes((nds) =>
+      nds.map((n) =>
+        n.id === id
+          ? { ...n, data: { ...n.data, startFrame: frames.start, endFrame: frames.end } }
+          : n
+      )
+    );
+  }, [id, pullFrames, setNodes]);
+
+  const onSetStart = useCallback(() => {
+    const frames = pullFrames();
+    if (!frames) {
+      setError('No connected source found for START frame.');
+      return;
+    }
+    setError(null);
+    updateField('startFrame', frames.start);
+  }, [pullFrames, updateField]);
+
+  const onSetEnd = useCallback(() => {
+    const frames = pullFrames();
+    if (!frames) {
+      setError('No connected source found for END frame.');
+      return;
+    }
+    setError(null);
+    updateField('endFrame', frames.end);
+  }, [pullFrames, updateField]);
+
+  const onOpenVideo = useCallback(() => {
+    if (!nodeData.videoUrl) return;
+    window.open(nodeData.videoUrl, '_blank');
+  }, [nodeData.videoUrl]);
+
+  const onCopyVideoUrl = useCallback(async () => {
+    if (!nodeData.videoUrl) return;
+    try {
+      await navigator.clipboard.writeText(nodeData.videoUrl);
+    } catch {
+      // ignore clipboard errors
+    }
+  }, [nodeData.videoUrl]);
+
+  const onClear = useCallback(() => {
+    updateField('startFrame', undefined);
+    updateField('endFrame', undefined);
+    updateField('videoUrl', undefined);
+    setError(null);
+  }, [updateField]);
 
   const promptText =
     nodeData.prompt || VIDEO_PRESETS[0].prompt;
@@ -274,12 +464,13 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
 
   return (
     <div className="node-container node-wide video-generator-node">
-      <Handle type="target" position={Position.Left} className="node-handle" />
+      <Handle id="start" type="target" position={Position.Left} className="node-handle video-input-handle start" />
+      <Handle id="end" type="target" position={Position.Left} className="node-handle video-input-handle end" />
 
       <div className="node-header video-header">
-        <span className="node-header-icon">🎬</span>
+        <span className="node-header-icon"><NodeIcon kind="videoGenerator" size={16} /></span>
         <span className="node-title">{nodeData.label}</span>
-        <button className="node-close" onClick={onDelete}>×</button>
+        <button className="node-close" onClick={onDelete}>x</button>
       </div>
 
       {/* Frame inputs + Video preview */}
@@ -290,24 +481,35 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
             <img src={nodeData.startFrame} alt="Start" className="frame-thumbnail" />
           ) : (
             <div className="frame-empty">
-              <span>📷</span>
+              <span>FR</span>
               <span className="frame-empty-text">Connect source</span>
             </div>
           )}
+          <button className="frame-action-btn" onClick={onSetStart}>Set Start</button>
+          <div className={`frame-connection-badge${connectedSources.start ? ' connected' : ''}`}>
+            {connectedSources.start ? `Connected: ${connectedSources.start}` : 'Not connected to START handle'}
+          </div>
         </div>
 
         <div className="video-preview-slot">
           {nodeData.videoUrl ? (
             <div className="video-preview-container">
-              <img src={nodeData.videoUrl} alt="Video" className="video-preview-img" />
+              <video
+                src={nodeData.videoUrl}
+                className="video-preview-img"
+                muted
+                autoPlay
+                loop
+                playsInline
+              />
               <div className="video-play-overlay">
-                <span className="video-play-icon">▶</span>
+                <span className="video-play-icon">{'>'}</span>
               </div>
               <span className="video-duration-badge">{duration}</span>
             </div>
           ) : (
             <div className="video-preview-empty">
-              <span className="video-empty-icon">🎥</span>
+              <span className="video-empty-icon">VP</span>
               <span>Video preview</span>
             </div>
           )}
@@ -319,10 +521,14 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
             <img src={nodeData.endFrame} alt="End" className="frame-thumbnail" />
           ) : (
             <div className="frame-empty">
-              <span>📷</span>
+              <span>FR</span>
               <span className="frame-empty-text">Connect source</span>
             </div>
           )}
+          <button className="frame-action-btn" onClick={onSetEnd}>Set End</button>
+          <div className={`frame-connection-badge${connectedSources.end ? ' connected' : ''}`}>
+            {connectedSources.end ? `Connected: ${connectedSources.end}` : 'Not connected to END handle'}
+          </div>
         </div>
       </div>
 
@@ -344,7 +550,7 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
               className="preset-tag preset-more"
               onClick={() => setShowPresets(!showPresets)}
             >
-              more ▾
+              more v
             </button>
             {showPresets && (
               <div className="preset-dropdown">
@@ -356,7 +562,7 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
                   >
                     <span className="preset-dropdown-tag">{preset.tag}</span>
                     <span className="preset-dropdown-preview">
-                      {preset.prompt.slice(0, 80)}…
+                      {preset.prompt.slice(0, 80)}...
                     </span>
                   </button>
                 ))}
@@ -368,8 +574,8 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
                     setEditing(true);
                   }}
                 >
-                  <span className="preset-dropdown-tag">✏️ custom</span>
-                  <span className="preset-dropdown-preview">Write your own prompt…</span>
+                  <span className="preset-dropdown-tag">edit custom</span>
+                  <span className="preset-dropdown-preview">Write your own prompt...</span>
                 </button>
               </div>
             )}
@@ -385,7 +591,7 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
               ref={textareaRef}
               className="prompt-textarea"
               value={nodeData.prompt || ''}
-              placeholder="Describe the camera movement and scene… Use @Gallery #1, @Image Generator #1 to reference"
+              placeholder="Describe the camera movement and scene... Use @Gallery #1, @Image Generator #1 to reference"
               onChange={(e) => updateField('prompt', e.target.value)}
               onBlur={() => setEditing(false)}
               onKeyDown={(e) => {
@@ -405,7 +611,7 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
             onClick={() => cycleOption('cameraMotion', CAMERA_MOTIONS, cameraMotion)}
             title="Camera motion"
           >
-            🎥 {cameraMotion}
+            CM {cameraMotion}
           </div>
           <select
             className="option-pill option-select"
@@ -416,12 +622,22 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
               <option key={m} value={m}>{m}</option>
             ))}
           </select>
-          <div className="option-pill">⚙</div>
+          <select
+            className="option-pill option-select"
+            value={duration}
+            onChange={(e) => updateField('duration', e.target.value)}
+            title="Duration"
+          >
+            {availableDurations.map((d) => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+          </select>
+          <div className="option-pill">SET</div>
         </div>
 
         {error && (
           <div className="generator-error">
-            ⚠ {error}
+            ! {error}
           </div>
         )}
 
@@ -431,16 +647,16 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
             className={`toolbar-play${generating ? ' generating' : ''}`}
             onClick={onGenerate}
             disabled={generating}
+            title="Generate video"
           >
-            {generating ? '⏳' : '▶'}
+            {generating ? 'Generating...' : 'Generate'}
           </button>
-          <button className="toolbar-btn">🔗</button>
-          <button className="toolbar-btn">↗</button>
-          <button className="toolbar-btn">📋</button>
-          <button className="toolbar-btn">🎬</button>
-          <button className="toolbar-btn" onClick={onSave} title="Save video">💾</button>
-          <button className="toolbar-btn" onClick={onDelete}>🗑</button>
-          <button className="toolbar-btn">⋯</button>
+          <button className="toolbar-btn" onClick={onLoadFrames} title="Load START and END from connected sources">Load Frames</button>
+          <button className="toolbar-btn" onClick={onOpenVideo} title="Open generated video" disabled={!nodeData.videoUrl}>Open</button>
+          <button className="toolbar-btn" onClick={onCopyVideoUrl} title="Copy generated video URL" disabled={!nodeData.videoUrl}>Copy URL</button>
+          <button className="toolbar-btn" onClick={onSave} title="Save video" disabled={!nodeData.videoUrl}>Save</button>
+          <button className="toolbar-btn" onClick={onClear} title="Clear frames and preview">Clear</button>
+          <button className="toolbar-btn" onClick={onDelete} title="Delete node">Delete</button>
         </div>
       </div>
 
@@ -448,3 +664,4 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
     </div>
   );
 }
+

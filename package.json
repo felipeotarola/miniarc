@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "render:tour": "powershell -ExecutionPolicy Bypass -File scripts/render-tour.ps1 -ConfigPath scripts/render-tour.example.json"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.96.0",

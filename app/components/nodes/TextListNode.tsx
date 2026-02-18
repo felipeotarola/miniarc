@@ -2,6 +2,7 @@
 
 import React, { useCallback, useState } from 'react';
 import { Handle, Position, NodeProps, useReactFlow } from '@xyflow/react';
+import NodeIcon from '../icons/NodeIcon';
 
 const DEFAULT_STYLES = [
   'Modern',
@@ -98,9 +99,9 @@ export default function TextListNode({ id, data }: NodeProps) {
       <Handle type="target" position={Position.Left} className="node-handle" />
 
       <div className="node-header">
-        <span className="node-header-icon">📝</span>
+        <span className="node-header-icon"><NodeIcon kind="textList" size={16} /></span>
         <span className="node-title">{nodeData.label}</span>
-        <button className="node-close" onClick={onDelete}>×</button>
+        <button className="node-close" onClick={onDelete}>x</button>
       </div>
 
       <div className="node-body text-list-body">
@@ -119,7 +120,7 @@ export default function TextListNode({ id, data }: NodeProps) {
                   removeItem(i);
                 }}
               >
-                ×
+                x
               </button>
             </li>
           ))}
@@ -135,17 +136,17 @@ export default function TextListNode({ id, data }: NodeProps) {
                 if (e.key === 'Enter') addItem();
                 if (e.key === 'Escape') setAdding(false);
               }}
-              placeholder="New item…"
+              placeholder="New item..."
               autoFocus
             />
-            <button className="text-list-add-confirm" onClick={addItem}>✓</button>
+            <button className="text-list-add-confirm" onClick={addItem}>OK</button>
           </div>
         )}
 
         <div className="text-list-footer">
           <div className="text-list-footer-left">
             <button className="text-list-add-btn" onClick={() => setAdding(!adding)}>+</button>
-            <span className="keep-items-label">Keep Items ▾</span>
+            <span className="keep-items-label">Keep Items v</span>
           </div>
           <span className="text-list-count">{items.length} text</span>
         </div>
@@ -155,3 +156,4 @@ export default function TextListNode({ id, data }: NodeProps) {
     </div>
   );
 }
+

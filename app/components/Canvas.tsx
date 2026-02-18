@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useCallback, useRef, useState, useEffect } from 'react';
 import {
@@ -23,6 +23,8 @@ import TextListNode from './nodes/TextListNode';
 import ImageGeneratorNode from './nodes/ImageGeneratorNode';
 import GalleryNode from './nodes/GalleryNode';
 import VideoGeneratorNode from './nodes/VideoGeneratorNode';
+import StitcherNode from './nodes/StitcherNode';
+import NodeIcon, { type NodeIconKind } from './icons/NodeIcon';
 import { v4 as uuid } from 'uuid';
 import { supabase, type Workspace } from '@/app/lib/supabase';
 
@@ -32,12 +34,13 @@ const nodeTypes = {
   imageGenerator: ImageGeneratorNode,
   gallery: GalleryNode,
   videoGenerator: VideoGeneratorNode,
+  stitcher: StitcherNode,
 };
 
 type NodeTemplate = {
   type: string;
   label: string;
-  icon: string;
+  icon: NodeIconKind;
   description: string;
   defaultData: Record<string, unknown>;
 };
@@ -46,14 +49,14 @@ const NODE_TEMPLATES: NodeTemplate[] = [
   {
     type: 'creation',
     label: 'Creation',
-    icon: '🖼️',
+    icon: 'creation',
     description: 'Upload an image to use as input',
     defaultData: {},
   },
   {
     type: 'textList',
     label: 'Interior Styles',
-    icon: '📝',
+    icon: 'textList',
     description: 'A list of text items / styles',
     defaultData: {
       items: [
@@ -75,7 +78,7 @@ const NODE_TEMPLATES: NodeTemplate[] = [
   {
     type: 'imageGenerator',
     label: 'Image Generator',
-    icon: '⚡',
+    icon: 'imageGenerator',
     description: 'Generate images with AI',
     defaultData: {
       prompt: 'Convert this 2D floor plan @Creation #1 into a 3D isometric cutaway. Roof removed, @List #1 style. Clean background.',
@@ -87,14 +90,14 @@ const NODE_TEMPLATES: NodeTemplate[] = [
   {
     type: 'gallery',
     label: 'Gallery',
-    icon: '🖼️',
+    icon: 'gallery',
     description: 'Collect and display generated images',
-    defaultData: { images: [] },
+    defaultData: { images: [], videos: [] },
   },
   {
     type: 'videoGenerator',
     label: 'Video Generator',
-    icon: '🎬',
+    icon: 'videoGenerator',
     description: 'Generate video walkthrough from frames',
     defaultData: {
       prompt:
@@ -102,6 +105,16 @@ const NODE_TEMPLATES: NodeTemplate[] = [
       model: 'Luma Ray',
       duration: '5s',
       cameraMotion: 'Dolly Forward',
+    },
+  },
+  {
+    type: 'stitcher',
+    label: 'Stitcher',
+    icon: 'stitcher',
+    description: 'Stitch multiple clips into one movie',
+    defaultData: {
+      outputName: 'floorplan-tour',
+      clipUrls: [],
     },
   },
 ];
@@ -151,7 +164,7 @@ function Sidebar() {
             className="sidebar-item"
             onClick={() => addNode(t)}
           >
-            <span className="sidebar-item-icon">{t.icon}</span>
+            <span className="sidebar-item-icon"><NodeIcon kind={t.icon} /></span>
             <div className="sidebar-item-info">
               <span className="sidebar-item-label">{t.label}</span>
               <span className="sidebar-item-desc">{t.description}</span>
@@ -189,7 +202,7 @@ function FlowCanvas() {
           .single();
 
         if (error && error.code === 'PGRST116') {
-          // No workspace exists — create one
+          // No workspace exists  create one
           const { data: newWs, error: createErr } = await supabase
             .from('workspaces')
             .insert({ name: 'Untitled Project', nodes: [], edges: [] })
@@ -330,10 +343,10 @@ function FlowCanvas() {
   );
 
   const statusIndicator = {
-    saved: '✓ Saved',
-    saving: '⟳ Saving…',
-    unsaved: '● Unsaved',
-    error: '✗ Save failed',
+    saved: 'OK Saved',
+    saving: '... Saving...',
+    unsaved: '* Unsaved',
+    error: 'X Save failed',
   };
 
   return (
@@ -399,3 +412,6 @@ export default function Canvas() {
     </ReactFlowProvider>
   );
 }
+
+
+
