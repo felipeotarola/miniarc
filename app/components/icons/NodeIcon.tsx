@@ -8,7 +8,8 @@ export type NodeIconKind =
   | 'imageGenerator'
   | 'gallery'
   | 'videoGenerator'
-  | 'stitcher';
+  | 'stitcher'
+  | 'charretteBoard';
 
 type NodeIconProps = {
   kind: NodeIconKind;
@@ -75,6 +76,18 @@ export default function NodeIcon({ kind, size = 18 }: NodeIconProps) {
         <rect x="3.5" y="5" width="12.5" height="14" rx="2.2" />
         <path d="M11 10l4 2-4 2v-4z" fill="currentColor" stroke="none" />
         <path d="M16 10l4.5-2.5v9L16 14" />
+      </svg>
+    );
+  }
+
+  if (kind === 'charretteBoard') {
+    return (
+      <svg {...common}>
+        <rect x="4" y="4" width="6.5" height="6.5" rx="1.2" />
+        <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.2" />
+        <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.2" />
+        <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.2" />
+        <path d="M12 2.8v18.4" />
       </svg>
     );
   }

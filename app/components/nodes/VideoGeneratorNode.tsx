@@ -274,6 +274,12 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
         return { start: imageUrl, end: imageUrl };
       }
 
+      if (srcNode.type === 'charretteBoard') {
+        const selectedImageUrl = (srcNode.data as { selectedImageUrl?: string }).selectedImageUrl;
+        if (!selectedImageUrl) return null;
+        return { start: selectedImageUrl, end: selectedImageUrl };
+      }
+
       return null;
     };
 

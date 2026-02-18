@@ -24,6 +24,7 @@ import ImageGeneratorNode from './nodes/ImageGeneratorNode';
 import GalleryNode from './nodes/GalleryNode';
 import VideoGeneratorNode from './nodes/VideoGeneratorNode';
 import StitcherNode from './nodes/StitcherNode';
+import CharretteBoardNode from './nodes/CharretteBoardNode';
 import NodeIcon, { type NodeIconKind } from './icons/NodeIcon';
 import { v4 as uuid } from 'uuid';
 import { supabase, type Workspace } from '@/app/lib/supabase';
@@ -35,6 +36,7 @@ const nodeTypes = {
   gallery: GalleryNode,
   videoGenerator: VideoGeneratorNode,
   stitcher: StitcherNode,
+  charretteBoard: CharretteBoardNode,
 };
 
 type NodeTemplate = {
@@ -115,6 +117,16 @@ const NODE_TEMPLATES: NodeTemplate[] = [
     defaultData: {
       outputName: 'floorplan-tour',
       clipUrls: [],
+    },
+  },
+  {
+    type: 'charretteBoard',
+    label: 'Charrette Board',
+    icon: 'charretteBoard',
+    description: 'Pick from 2D/3D options in one container',
+    defaultData: {
+      mode: 'plan',
+      selectedIndex: 0,
     },
   },
 ];

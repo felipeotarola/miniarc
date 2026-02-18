@@ -1221,6 +1221,140 @@ select.option-select option {
   border-color: #555;
 }
 
+/* ========== Charrette Board node ========== */
+.charrette-node {
+  min-width: 560px;
+  max-width: 760px;
+}
+
+.charrette-node .charrette-handle.plan {
+  top: 92px !important;
+}
+
+.charrette-node .charrette-handle.model {
+  top: 140px !important;
+}
+
+.charrette-node .charrette-handle::after {
+  position: absolute;
+  left: -20px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  font-size: 9px;
+  line-height: 16px;
+  text-align: center;
+  font-weight: 700;
+  color: #dbeafe;
+  background: #334155;
+  border: 1px solid #475569;
+}
+
+.charrette-node .charrette-handle.plan::after {
+  content: "2D";
+}
+
+.charrette-node .charrette-handle.model::after {
+  content: "3D";
+}
+
+.charrette-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.charrette-mode-switch {
+  display: inline-flex;
+  align-self: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--node-border);
+  border-radius: 10px;
+  background: #10101a;
+}
+
+.charrette-mode-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: #93a0bf;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.charrette-mode-btn.active {
+  background: #1b1b2b;
+  color: #e2e8f0;
+  border-color: #3b82f6;
+}
+
+.charrette-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: #7b8aa8;
+}
+
+.charrette-empty {
+  border: 1px dashed var(--node-border);
+  border-radius: 10px;
+  padding: 24px 14px;
+  text-align: center;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.charrette-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.charrette-card {
+  position: relative;
+  border: 1px solid var(--node-border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0d1220;
+  cursor: pointer;
+  padding: 0;
+}
+
+.charrette-card.selected {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.4);
+}
+
+.charrette-card-img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  display: block;
+}
+
+.charrette-card-label {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(10, 15, 26, 0.9);
+  border: 1px solid #334155;
+  color: #e2e8f0;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* ========== Stitcher node ========== */
 .stitcher-node .stitcher-header {
   background: linear-gradient(135deg, rgba(56, 189, 248, 0.1), rgba(34, 197, 94, 0.07));
