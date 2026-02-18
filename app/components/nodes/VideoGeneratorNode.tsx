@@ -509,7 +509,18 @@ export default function VideoGeneratorNode({ id, data }: NodeProps) {
                 playsInline
               />
               <div className="video-play-overlay">
-                <span className="video-play-icon">{'>'}</span>
+                <span className="video-play-icon" aria-hidden="true">
+                  <svg
+                    width="34"
+                    height="34"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <circle cx="12" cy="12" r="10" fill="rgba(10, 15, 26, 0.55)" />
+                    <path d="M10 8.5L16 12L10 15.5V8.5Z" fill="currentColor" />
+                  </svg>
+                </span>
               </div>
               <span className="video-duration-badge">{duration}</span>
             </div>
